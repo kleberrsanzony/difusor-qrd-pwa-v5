@@ -50,6 +50,17 @@ http://localhost:8080
 
 A local HTTP server is recommended because the project includes a web manifest and service worker.
 
+## Regression tests
+
+With Node.js 22 or newer, run:
+
+```bash
+node --check app.js
+node --test tests/*.test.cjs
+```
+
+The suite checks integer reserve percentages (25,551 combinations), stock capacity, saw kerf, piece preservation and quadratic sequences. GitHub Actions is configured to run these checks on pushes and pull requests. These tests do not establish acoustic performance or browser compatibility.
+
 ## Project structure
 
 ```text
@@ -111,7 +122,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a change.
 
 Potential areas for future contribution include:
 
-- automated tests for acoustic and cutting calculations;
+- expand regression coverage and add browser integration tests;
 - additional diffuser geometries;
 - improved validation of physical construction constraints;
 - project import/export;
@@ -164,6 +175,10 @@ Depois acesse:
 ```text
 http://localhost:8080
 ```
+
+## Testes automatizados
+
+Com Node.js 22 ou superior, execute `node --check app.js` e `node --test tests/*.test.cjs`. Os testes cobrem margem de reserva, capacidade dos barrotes, perda da serra, preservação das peças e sequências quadráticas. Não substituem validação acústica ou testes no navegador.
 
 ## Como contribuir
 

@@ -16,9 +16,10 @@ function quadratic2D(N){return Array.from({length:N},(_,y)=>Array.from({length:N
 function repeatMatrix(base,cols,rows){const h=base.length,w=base[0].length;return Array.from({length:rows},(_,y)=>Array.from({length:cols},(_,x)=>base[y%h][x%w]))}
 function groupedCounts(matrix,N){const c=Array(N).fill(0);matrix.flat().forEach(v=>c[v]++);return c}
 function levelDepth(level,N,maxDepthCm){return level===0?0:(level/(N-1))*maxDepthCm}
-function ceilReserve(q,pct){return q===0?0:Math.ceil(q*(1+pct/100))}
+function ceilReserve(q,pct){return q===0?0:q+Math.ceil(q*pct/100)}
 function groupLengths(lengths){const map=new Map();for(const len of lengths){const key=len.toFixed(6);map.set(key,(map.get(key)||0)+1)}return [...map.entries()].map(([key,qty])=>({len:Number(key),qty})).sort((a,b)=>b.len-a.len)}
 function binPack(lengths,stockCm,kerfCm){
+  if (!Number.isFinite(stockCm) || stockCm<=0 || !Number.isFinite(kerfCm) || kerfCm<0 || lengths.some(len=>!Number.isFinite(len)||len<=0||len+kerfCm>stockCm+1e-9)) throw new RangeError('Invalid cutting dimensions');
   const sorted=[...lengths].sort((a,b)=>b-a),bars=[];
   for(const len of sorted){
     let placed=false;
@@ -32,6 +33,13 @@ function changeUnit(next){
   LINEAR_IDS.forEach(id=>{const cm=toCm(num(id),lastUnit);$(id).value=fromCm(cm,next).toFixed(next==='m'?3:2).replace(/0+$/,'').replace(/\.$/,'')});
   lastUnit=next;
 }
+function invalidate(message){
+  currentData=null;currentPlanText='';
+  for(const id of ['panelSize','pieceCount','woodTotal','stockCount','freqRange','weight']) $(id).textContent='—';
+  for(const id of ['panelSizeNote','pieceCountNote','woodTotalNote','stockCountNote','legend','map','cutList','materials','cutPlan','printExport']) $(id).textContent='';
+  for(const id of ['printBtn','copyPlan','toggleValues']) $(id).disabled=true;
+  $('technicalNote').textContent=message;
+}
 function calc(){
   const unit=currentUnit();changeUnit(unit);
   document.querySelectorAll('.unit-label').forEach(el=>el.textContent=`(${unit})`);
@@ -44,7 +52,7 @@ function calc(){
   const CRITICAL=['cellW','cellH','maxDepth','baseWidth','baseHeight','stockLength','soundSpeed'];
   const hasInvalid=CRITICAL.some(id=>!(num(id)>0));
   if(hasInvalid){
-    $('technicalNote').innerHTML='<strong style="color:#ef4444">Atenção:</strong> preencha todos os campos obrigatórios com valores maiores que zero.';
+    invalidate('Atenção: preencha todos os campos obrigatórios com valores maiores que zero.');
     return;
   }
   $('repeatYLabel').style.display=type==='skyline'?'flex':'none';$('repeatX').disabled=auto;$('repeatY').disabled=auto;
@@ -65,7 +73,9 @@ function calc(){
     if(level>0)for(let i=0;i<suggested;i++)allLengths.push(levelDepth(level,N,depth));
   }
   const totalExact=counts.reduce((sum,q,l)=>sum+(l?q*levelDepth(l,N,depth):0),0),totalSuggested=allLengths.reduce((a,b)=>a+b,0);
-  const bars=binPack(allLengths,stock,kerfCm);
+  let bars;
+  try { bars=binPack(allLengths,stock,kerfCm); } catch(error) { invalidate('Atenção: confira o comprimento do barrote, das peças e a perda da serra.'); return; }
+  for(const id of ['printBtn','copyPlan','toggleValues']) $(id).disabled=false;
   const volume=(cw/100)*(ch/100)*(totalSuggested/100)+(baseWidth/100)*(baseHeight/100)*(baseMm/1000),weight=volume*550;
   const fLow=((N-1)*sound)/(2*N*(depth/100)),fHigh=sound/(2*(cw/100));
   const useful=counts.reduce((a,b)=>a+b,0)-counts[0],suggestedTotal=suggestedCounts.reduce((a,b)=>a+b,0);
@@ -130,13 +140,13 @@ function fitPrintSheets(){
   });
 }
 function queueFitPrintSheets(){clearTimeout(fitTimer);fitTimer=setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(fitPrintSheets)),30)}
-async function exportPdf(){buildPrintDocument(currentData);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));fitPrintSheets();window.print()}
+async function exportPdf(){if(!currentData)return;buildPrintDocument(currentData);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));fitPrintSheets();window.print()}
 WATCH_IDS.forEach(id=>$(id).addEventListener('input',calc));
 $('unit').addEventListener('change',calc);
 $('presetBtn').addEventListener('click',()=>{$('unit').value='cm';lastUnit='cm';$('autoFit').checked=true;$('type').value='skyline';$('prime').value='5';$('cellW').value='4.5';$('cellH').value='4.5';$('maxDepth').value='10';$('baseThickness').value='9';$('baseWidth').value='46';$('baseHeight').value='46';$('stockLength').value='300';$('kerf').value='3';$('reserve').value='10';calc()});
 $('toggleValues').addEventListener('click',()=>{showCm=!showCm;$('toggleValues').textContent=showCm?'Mostrar níveis':'Mostrar medidas';renderMap(currentData)});
 $('printBtn').addEventListener('click',exportPdf);$('copyPlan').addEventListener('click',async()=>{await navigator.clipboard.writeText(currentPlanText);$('copyPlan').textContent='Copiado!';setTimeout(()=>$('copyPlan').textContent='Copiar plano',1400)});
-window.addEventListener('beforeprint',()=>{buildPrintDocument(currentData);fitPrintSheets()});
+window.addEventListener('beforeprint',()=>{if(currentData){buildPrintDocument(currentData);fitPrintSheets()}});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('installBtn').hidden=false});$('installBtn').addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();const choice=await deferredPrompt.userChoice;deferredPrompt=null;if(choice.outcome==='accepted'){$('installBtn').textContent='App instalado ✓';setTimeout(()=>{$('installBtn').hidden=true},2000);}else{$('installBtn').hidden=true;}});
 
 /* ── Service Worker: registro + detecção de atualização ─────────────── */
